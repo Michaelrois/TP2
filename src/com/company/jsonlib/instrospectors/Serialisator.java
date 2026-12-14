@@ -1,112 +1,60 @@
 package com.company.jsonlib.instrospectors;
-// Michael Sirois
+// Michael Sirois - corrigé par Aziz Soltani
 
-import com.company.jsonlib.fields.CollectionTypeFieldInfo;
 import com.company.jsonlib.fields.FieldInfo;
-import com.company.jsonlib.fields.ObjectTypeFieldInfo;
-import com.company.jsonlib.fields.SimpleTypeFieldInfo;
 import com.company.jsonlib.INF1035Json;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.List;
 
+// Sérialise les objets d'un type de DTO (un seul par type, voir INF1035Json)
 public class Serialisator extends TypeIntrospector {
-    // Attribut pour garder une reference de INF1935Json
-    private INF1035Json json;
 
-    public Serialisator(Object instance){
-        this.json = json;
-        // fill different inherited fields
-        type = instance.getClass();
-        simpleFiels = new ArrayList<>();
-        objectFields = new ArrayList<>();
-        collectionFields = new ArrayList<>();
-
-        for(var field : type.getDeclaredFields()){
-            if(isSimpleType(field)){
-                simpleFiels.add(new SimpleTypeFieldInfo(field));
-                continue;
-            }
-            if(isObjectType(field)){
-                objectFields.add(new ObjectTypeFieldInfo(field));
-                continue;
-            }
-            if(isCollectionType(field)){
-                collectionFields.add(new CollectionTypeFieldInfo(field));
-                continue;
-            }
-
-        }
+    /** (corrigé par Aziz Soltani : le paramètre json manquait) */
+    public Serialisator(Object instance, INF1035Json json){
+        super(instance.getClass(), json);
     }
 
-    // Methode privee pour savoir s'il s'agit du type simple
-    private  boolean isSimpleType(Field field){
-        return field.getType().isPrimitive()
-                || field.getType().equals(String.class)
-                || field.getType().equals(Number.class)
-                || field.getType().equals(Boolean.class)
-                || field.getType().equals(Character.class);
-    }
-
-    // Methode privee pour savoir s'il s'agit du type objet
-    private boolean isObjectType(Field field) {
-        return !field.getType().isPrimitive()
-                && !Collection.class.isAssignableFrom(field.getType())
-                && !field.getType().isArray();
-    }
-
-    // Methode privee pour savoir s'il s'agit du type collection
-    private boolean isCollectionType(Field field) {
-        return Collection.class.isAssignableFrom(field.getType())
-                || field.getType().isArray();
-    }
-
+    /** Objet -> { ... }. Les champs exclus ne sont jamais écrits. (corrigé par Aziz Soltani) */
     public String toJson(Object instance){
-        // Variable pour le jsonString
+        if (instance == null) {
+            return "null";
+        }
+
         StringBuilder jsonString = new StringBuilder("{");
+        boolean[] first = {true}; // pour les virgules
 
-        // Variable pour gerer les virgules
-        boolean[] first = {true};
+        appendAll(jsonString, simpleFiels, instance, first);
+        appendAll(jsonString, stringFields, instance, first);
+        appendAll(jsonString, objectFields, instance, first);
+        appendAll(jsonString, collectionFields, instance, first);
 
-        // Pour chaque fieldInfo dans simpleFields
-        for (FieldInfo fieldInfo : simpleFields) {
-            appendFieldsToJson(jsonString, fieldInfo, instance, first);
-        }
+        jsonString.append("}");
 
-        // Pour chaque fieldInfo dans objectFields
-        for (FieldInfo fieldInfo : objectFields) {
-            appendFieldsToJson(jsonString, fieldInfo, instance, first);
-        }
-
-        // Pour chaque fieldInfo dans collectionFields
-        for (FieldInfo fieldInfo : collectionFields) {
-            appendFieldsToJson(jsonString, fieldInfo, instance, first);
-        }
-
-        jsonString.append("}");;
-
-        return jsonString;
+        return jsonString.toString();
     }
 
-    // Methode privee pour ajouter les fieldInfo au json
+    /** Ajoute tous les champs d'une liste. (Aziz Soltani) */
+    private void appendAll(StringBuilder jsonString, List<FieldInfo> fields,
+                           Object instance, boolean[] first) {
+        for (FieldInfo fieldInfo : fields) {
+            appendFieldsToJson(jsonString, fieldInfo, instance, first);
+        }
+    }
+
+    /** Ajoute un champ, avec une virgule devant si besoin. */
     private void appendFieldsToJson(StringBuilder jsonString,
-                                    FieldInfo filedInfo,
+                                    FieldInfo fieldInfo,
                                     Object instance,
                                     boolean[] first) {
 
-        // Si le champ est excle, on retourne
         if (fieldInfo.isExcluded()) return;
 
-        // Si first est faux, on ajoute une virgule
         if (!first[0]) {
             jsonString.append(",");
         }
 
-        // On ajoute la representation json du champ
-        jsonString.append(filedInfo.toJson(instance));
+        jsonString.append(fieldInfo.toJson(instance));
 
-        // On indique qu'un premier cas a ete trouve
         first[0] = false;
     }
 }

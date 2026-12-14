@@ -1,4 +1,5 @@
 package com.company.test;
+// Complété par Aziz Soltani
 
 import com.company.jsonlib.annotations.Exclude;
 import com.company.jsonlib.annotations.JsonField;
@@ -6,7 +7,7 @@ import com.company.jsonlib.annotations.JsonField;
 import java.util.ArrayList;
 import java.util.List;
 
-// Completer
+// Un étudiant : id exclu, prénom/nom renommés, liste de cours
 public class StudentDTO {
     @Exclude
     private int id;
@@ -18,8 +19,12 @@ public class StudentDTO {
     private String gender;
     private List<CoursDTO> inscriptions;
 
-    // Constructeur
+    // constructeur vide pour le désérialiseur (Aziz Soltani)
+    public StudentDTO() {
+        this.inscriptions = new ArrayList<>();
+    }
 
+    // étudiant sans inscription au départ
     public StudentDTO(int id, String firsName, String lastName, int age, String gender) {
         this.id = id;
         this.firsName = firsName;

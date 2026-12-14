@@ -1,11 +1,12 @@
 package com.company.jsonlib.fields;
-// Michael Sirois
+// Michael Sirois - complété par Aziz Soltani
 
 import com.company.jsonlib.annotations.JsonField;
 import com.company.jsonlib.annotations.Exclude;
+import com.company.jsonlib.utils.Utils;
 import java.lang.reflect.Field;
 
-
+// Infos sur un champ d'un DTO : son nom JSON, s'il est exclu, comment le lire/écrire
 public abstract class FieldInfo {
 
 
@@ -17,14 +18,15 @@ public abstract class FieldInfo {
     public FieldInfo(Field field){
         this.field = field;
 
-        // Si JsonField est present on recupere la override
-        // sinon on recupere le nom du field
+        // alias @JsonField sinon le nom du champ
         overridingName = field.isAnnotationPresent(JsonField.class)
                 ? (field.getAnnotation(JsonField.class)).override()
                 : field.getName();
 
-        // Si Exclude est present, excluded egale true, sinon false;
         excluded = field.isAnnotationPresent(Exclude.class);
+
+        // les champs sont private, on les ouvre une fois (Aziz Soltani)
+        field.setAccessible(true);
     }
 
     // Les GETTERS
@@ -40,10 +42,33 @@ public abstract class FieldInfo {
         return excluded;
     }
 
-    // for deserialisation purpose
+    /** Lit la valeur du champ. (Aziz Soltani) */
+    protected Object readValue(Object instance) {
+        try {
+            return field.get(instance);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("Lecture impossible du champ " + field.getName(), e);
+        }
+    }
+
+    /** Écrit la valeur dans le champ. (Aziz Soltani) */
+    protected void writeValue(Object instance, Object value) {
+        try {
+            field.set(instance, value);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("Écriture impossible du champ " + field.getName(), e);
+        }
+    }
+
+    /** Début de la paire JSON :  "nom": (Aziz Soltani) */
+    protected String jsonKey() {
+        return "\"" + Utils.escapeJson(overridingName) + "\": ";
+    }
+
+    /** Désérialisation : met la valeur lue dans le champ. */
     public   abstract void setFieldValue(Object instance, Object value) ;
 
-    // for serialisation purpose
+    /** Sérialisation : retourne "nom": valeur */
     public abstract  String toJson(Object instance);
 
 

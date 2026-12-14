@@ -1,5 +1,7 @@
 package com.company.test;
-// Completer
+// Complété par Aziz Soltani
+
+// Un programme et ses cours (tableau)
 public class ProgramDTO {
     private String name;
     private String code;
@@ -7,7 +9,12 @@ public class ProgramDTO {
     private boolean limited;
     private CoursDTO[] composition;
 
-    // Constructeur
+    // constructeur vide pour le désérialiseur (Aziz Soltani)
+    public ProgramDTO() {
+        this.composition = new CoursDTO[0];
+    }
+
+    // programme sans cours au départ
     public ProgramDTO (String name, String code, int domain,
                        boolean limited) {
         this.name = name;
