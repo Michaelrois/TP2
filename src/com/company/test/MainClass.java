@@ -1,11 +1,14 @@
 package com.company.test;
 
+// Commentaires : Aziz Soltani
 import com.company.jsonlib.INF1035Json;
 
+// Démo : 6 tests, une exception explique ce qui ne marche pas
 public class MainClass {
 
     private static final int CODE_ETUDIANT = 0; // Remplacer par ton code étudiant
 
+    // lance les 6 tests
     public static void main(String[] args) {
         INF1035Json json = new INF1035Json();
 
@@ -22,6 +25,7 @@ public class MainClass {
         System.out.println("\nLes six tests ont réussi.");
     }
 
+    // 1. cours -> JSON
     private static void testerSerialisationCours(INF1035Json json) {
         System.out.println("\n1. Sérialisation d'un cours");
 
@@ -35,6 +39,7 @@ public class MainClass {
                 "La clé maxStudents est absente.");
     }
 
+    // 2. JSON -> cours (virgule dans un texte)
     private static void testerDeserialisationCours(INF1035Json json) {
         System.out.println("\n2. Désérialisation d'un cours");
 
@@ -53,6 +58,7 @@ public class MainClass {
         System.out.println(cours.getCode() + " - " + cours.getDescription());
     }
 
+    // 3. @JsonField et @Exclude
     private static void testerAnnotationsEtudiant(INF1035Json json) {
         System.out.println("\n3. Renommage et exclusion des champs");
 
@@ -69,6 +75,7 @@ public class MainClass {
         verifier("Nana".equals(copie.getLastName()), "Le nom a été mal reconstruit.");
     }
 
+    // 4. aller-retour d'une List de cours
     private static void testerInscriptions(INF1035Json json) {
         System.out.println("\n4. Aller-retour d'une liste d'inscriptions");
 
@@ -87,6 +94,7 @@ public class MainClass {
         System.out.println("Cours retrouvé : " + copie.getInscriptions().get(0).getCode());
     }
 
+    // 5. tableau CoursDTO[] depuis le JSON
     private static void testerCompositionProgramme(INF1035Json json) {
         System.out.println("\n5. Reconstruction d'un tableau de cours");
 
@@ -101,6 +109,7 @@ public class MainClass {
         System.out.println("Nombre de cours retrouvés : " + cours.length);
     }
 
+    // 6. aller-retour d'un programme complet
     private static void testerAllerRetourProgramme(INF1035Json json) {
         System.out.println("\n6. Aller-retour d'un programme");
 
@@ -118,6 +127,7 @@ public class MainClass {
         System.out.println(resultat);
     }
 
+    // programme de test écrit à la main
     private static ProgramDTO lireProgramme(INF1035Json json) {
         String texte = "{\"name\":\"Informatique\",\"code\":\"7084\","
                 + "\"domain\":200,\"limited\":true,\"composition\":["
@@ -129,6 +139,7 @@ public class MainClass {
         return json.toDTO(ProgramDTO.class, texte);
     }
 
+    // stoppe avec un message si ça échoue
     private static void verifier(boolean condition, String message) {
         if (!condition) {
             throw new IllegalStateException(message);

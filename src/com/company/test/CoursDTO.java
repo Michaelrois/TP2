@@ -1,12 +1,18 @@
 package com.company.test;
-// Completer
+// Complété par Aziz Soltani
+
+// Un cours
 public class CoursDTO {
     private String code;
     private String name;
     private String description;
     private int maxStudents;
 
-    // Constructeur
+    // constructeur vide pour le désérialiseur (Aziz Soltani)
+    public CoursDTO() {
+    }
+
+    // constructeur complet
     public  CoursDTO(String code, String name, String description, int maxStudents) {
         this.code = code;
         this.name = name;
@@ -15,6 +21,8 @@ public class CoursDTO {
     }
 
     // Les GETTERS
+
+    // ex. INF1035
     public String getCode() {
         return code;
     }

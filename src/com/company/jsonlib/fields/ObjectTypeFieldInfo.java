@@ -1,12 +1,12 @@
 package com.company.jsonlib.fields;
-// Michael Sirois (toJson)
+// Michael Sirois (toJson) - complété par Aziz Soltani
 import com.company.jsonlib.INF1035Json;
 import com.company.jsonlib.instrospectors.Serialisator;
 
 import java.lang.reflect.Field;
 
+// Champ qui contient un autre DTO
 public class ObjectTypeFieldInfo extends FieldInfo {
-    // Attribut pour conserver la reference a INF1035Json
     private INF1035Json json;
     private Serialisator reflector;
 
@@ -15,34 +15,24 @@ public class ObjectTypeFieldInfo extends FieldInfo {
         this.json = json;
     }
 
-
+    /** La Map lue devient un objet du type du champ. (Aziz Soltani) */
     @Override
     public void setFieldValue(Object instance, Object value) {
-
+        writeValue(instance, json.convertValue(value, getField().getType()));
     }
 
+    /** "nom": {...} ou "nom": null (corrigé par Aziz Soltani) */
     @Override
     public String toJson(Object instance) {
-        // On recupere le champ et on le rends accessible
-        Field field = getField();
-        field.setAccessible(true);
+        Object value = readValue(instance);
 
-        try {
-            // On recupere la valeur du champs et son nom
-            Object value = field.get(instance);
-            String fieldName = "\"" + getOverridinfName() + "\"";
-
-            // Si la valeur est null on retourne le nom du champ
-            if (value == null) {
-                return fieldName + ": null";
-            }
-
-            // On recupere le serialisator et on le conserve dans reflector
-            reflector = json.getSerialisator(value);
-
-            return fieldName + ": " + refelctor.toJson(value);
-        } catch (IllegalAccessException e) {
-            throw new RuntimeException(e);
+        if (value == null) {
+            return jsonKey() + "null";
         }
+
+        // on laisse le Serialisator du type faire le travail
+        reflector = json.getSerialisator(value);
+
+        return jsonKey() + reflector.toJson(value);
     }
 }

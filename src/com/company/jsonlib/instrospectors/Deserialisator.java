@@ -1,77 +1,51 @@
 package com.company.jsonlib.instrospectors;
+// Complété par Aziz Soltani
 
 import com.company.jsonlib.INF1035Json;
-import com.company.jsonlib.fields.CollectionTypeFieldInfo;
 import com.company.jsonlib.fields.FieldInfo;
-import com.company.jsonlib.fields.ObjectTypeFieldInfo;
-import com.company.jsonlib.fields.SimpleTypeFieldInfo;
+import com.company.jsonlib.utils.JsonReader;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+// Reconstruit les objets d'un type de DTO à partir du JSON
 public class Deserialisator extends TypeIntrospector {
 
-    public Deserialisator(Object dto) {
-        type = dto.getClass();
-
-        simpleFiels = new ArrayList<>();
-        objectFields = new ArrayList<>();
-        collectionFields = new ArrayList<>();
-
-        // Les objets imbriqués passent par la même bibliothèque JSON.
-        INF1035Json json = new INF1035Json();
-
-        for (Field field : type.getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
-                continue;
-            }
-
-            Class<?> fieldType = field.getType();
-
-            if (estTypeSimple(fieldType)) {
-                simpleFiels.add(new SimpleTypeFieldInfo(field));
-            } else if (fieldType.isArray()
-                    || Collection.class.isAssignableFrom(fieldType)) {
-                collectionFields.add(new CollectionTypeFieldInfo(field, json));
-            } else {
-                objectFields.add(new ObjectTypeFieldInfo(field, json));
-            }
-        }
+    /** Analyse le représentant reçu. (modifié par Aziz Soltani) */
+    public Deserialisator(Object dto, INF1035Json json) {
+        super(dto.getClass(), json);
     }
 
-    public <T> T toDTO(String json, Class<T> dtoType) {
-        Object contenu = new JsonReader(json).read();
+    /** Texte JSON -> objet. (Aziz Soltani) */
+    public <T> T toDTO(String jsonText, Class<T> dtoType) {
+        Object contenu = new JsonReader(jsonText).read();
 
         if (contenu == null) {
             return null;
         }
 
         if (!(contenu instanceof Map<?, ?>)) {
-            throw new IllegalArgumentException("Un objet JSON est attendu.");
+            throw new IllegalArgumentException(
+                    "Un objet JSON { ... } est attendu pour créer un " + dtoType.getSimpleName());
         }
 
-        T dto = creerDTO(dtoType);
-        Map<?, ?> valeurs = (Map<?, ?>) contenu;
+        return dtoType.cast(build((Map<?, ?>) contenu));
+    }
+
+    /** Crée l'objet et remplit ses champs (sert aussi pour les objets imbriqués). (Aziz Soltani) */
+    public Object build(Map<?, ?> valeurs) {
+        Object dto = createInstance(type);
 
         remplirChamps(dto, valeurs, simpleFiels);
+        remplirChamps(dto, valeurs, stringFields);
         remplirChamps(dto, valeurs, objectFields);
         remplirChamps(dto, valeurs, collectionFields);
+        // excludedFields : on n'y touche pas
 
         return dto;
     }
 
-    private boolean estTypeSimple(Class<?> fieldType) {
-        return fieldType.isPrimitive()
-                || fieldType == String.class
-                || Number.class.isAssignableFrom(fieldType)
-                || fieldType == Boolean.class
-                || fieldType == Character.class;
-    }
-
+    /** Cherche chaque champ dans le JSON (par son alias) et le remplit. */
     private void remplirChamps(
             Object dto, Map<?, ?> valeurs, List<FieldInfo> champs) {
 
@@ -85,18 +59,6 @@ public class Deserialisator extends TypeIntrospector {
             if (valeurs.containsKey(nomJson)) {
                 champ.setFieldValue(dto, valeurs.get(nomJson));
             }
-        }
-    }
-
-    private <T> T creerDTO(Class<T> dtoType) {
-        try {
-            return dtoType.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException(
-                    "Impossible de créer le DTO " + dtoType.getName()
-                            + ". Vérifie son constructeur public sans argument.",
-                    e
-            );
         }
     }
 }
