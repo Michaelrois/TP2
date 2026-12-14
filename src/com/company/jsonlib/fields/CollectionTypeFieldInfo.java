@@ -1,18 +1,32 @@
 package com.company.jsonlib.fields;
-// Michael Sirois (constructeur, getValue, getName, toJson)
+// Michael Sirois (constructeur, getValue, getName, toJson) - complété par Aziz Soltani
 
 import com.company.jsonlib.INF1035Json;
 import com.company.jsonlib.utils.Utils;
 import com.company.jsonlib.instrospectors.Serialisator;
+import com.company.jsonlib.instrospectors.TypeIntrospector;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
+// Champ tableau (CoursDTO[], int[]...) ou collection (List, Set...)
 public class CollectionTypeFieldInfo extends FieldInfo {
 
-    private Serialisator reflector; // may be null for simple types
-    // Une variable pour garder une reference de INF1035Json
+    private Serialisator reflector; // null pour les types simples
+    private INF1035Json json;       // champ manquant ajouté (Aziz Soltani)
 
     public CollectionTypeFieldInfo(Field field, INF1035Json json) {
         super(field);
@@ -20,110 +34,165 @@ public class CollectionTypeFieldInfo extends FieldInfo {
     }
 
 
+    /** Valeur du champ. */
     Object getValue(Object instance){
-        // On recupere le champs et on le rends accessible
-        Field field = getField();
-        field.setAccessible(true);
-
-        try {
-            return field.get(instance);
-        } catch (IllegalAccessException e ) {
-            throw new RuntimeException(e);
-        }
+        return readValue(instance);
     }
 
-    // Methode pour obtenir le nom d'origine
+    /** Nom Java d'origine (sans l'alias). */
     public String getName() {
 
         return getField().getName();
     }
 
 
+    /** La List lue devient un tableau ou une collection du bon type. (Aziz Soltani) */
     @Override
     public void setFieldValue(Object instance, Object value) {
-
+        if (value == null) {
+            writeValue(instance, null);
+            return;
+        }
+        if (!(value instanceof List<?>)) {
+            throw new IllegalArgumentException(
+                    "Un tableau JSON est attendu pour le champ " + getOverridingName());
+        }
+        writeValue(instance, convertList((List<?>) value, getField().getGenericType()));
     }
 
+    /** "nom": [ ... ] (modifié par Aziz Soltani) */
     @Override
     public String toJson(Object instance) {
-        // Variable string de retour
-        String jsonString = "[";
-
-        // On recupere la valeur du champs et on le rends accessible
         Object values = getValue(instance);
 
-        // Si la valeur est null, on retourne le nom du champs + null
         if (values == null) {
-            return "\"" + getOverridingName() + "\": null";
+            return jsonKey() + "null";
         }
 
-        // Variable permettant de gerer les virgules
-        boolean first = true;
-
-        // Si values est une collection
-        if (values instanceof Collection<?>) {
-            // Pour chaque valeur
-            for (Object value : (Collection<?>) values) {
-                // Si first est faux on ajoute une virgule
-                if (!first) {
-                    jsonString += ",";
-                }
-
-                jsonString += valueToJson(value, json);
-
-                first = false;
-            }
-        }
-        // Si la valeur est un Array
-        else if (values.getClass().isArray()) {
-            // La longueur de l'array
-            int length = Array.getLength(values);
-
-            // Pour chaque valeur de l'array
-            for (int i = 0; i < length; i++) {
-                // On recupere la valeur
-                Object value = Array.get(values, i);
-
-                // Si firts est faux, on ajoute une virgule
-                if (!first) {
-                    jsonString += ",";
-                }
-
-                jsonString += valueToJson(value, json);
-
-                first = false;
-            }
-        }
-
-        // On ferme l'Array
-        jsonString += "]";
-
-        // On retourne le nom du champs et son contenu
-        return "\"" + getOverridingName() + "\": " + jsonString;
+        return jsonKey() + arrayToJson(values);
     }
 
-    // Methode privee pour etre plus DRY (don't repeat yourself)
-    private String valueToJson(Object value, INF1035Json json) {
-        // Si la valeur est null on return null
+    /** Écrit [v1,v2,...] pour un tableau ou une collection. (Aziz Soltani) */
+    private String arrayToJson(Object values) {
+        StringBuilder jsonString = new StringBuilder("[");
+        boolean first = true; // pour les virgules
+
+        if (values instanceof Collection<?>) {
+            for (Object value : (Collection<?>) values) {
+                if (!first) {
+                    jsonString.append(",");
+                }
+                jsonString.append(valueToJson(value));
+                first = false;
+            }
+        }
+        else { // tableau Java
+            int length = Array.getLength(values);
+
+            for (int i = 0; i < length; i++) {
+                if (!first) {
+                    jsonString.append(",");
+                }
+                jsonString.append(valueToJson(Array.get(values, i)));
+                first = false;
+            }
+        }
+
+        jsonString.append("]");
+        return jsonString.toString();
+    }
+
+    /** Écrit un élément : simple, sous-tableau ou DTO. (modifié par Aziz Soltani) */
+    private String valueToJson(Object value) {
         if (value == null) {
             return "null";
         }
-        // Si c'est un String
-        else if (value instanceof String) {
-            return "\"" + Utils.escapeJson((String) value) + "\"";
+        if (Utils.isSimpleType(value.getClass())) {
+            return Utils.simpleToJson(value);
         }
-        // Si c'est un nombre ou un booleen
-        else if (value instanceof Number || value instanceof Boolean) {
-            return value.toString();
+        if (Utils.isCollectionType(value.getClass())) {
+            return arrayToJson(value);
         }
-        // Si c'est un caractere
-        else if (value instanceof Character) {
-            return "\"" + Utils.escapeJson(String.valueOf(value)) + "\"";
-        }
-        else {
-            reflector = json.getSerialisator(value);
+        reflector = json.getSerialisator(value);
+        return reflector.toJson(value);
+    }
 
-            return reflector.toJson(value);
+    /** Construit le tableau ou la collection à partir de la List lue. (Aziz Soltani) */
+    private Object convertList(List<?> raw, Type targetType) {
+        Class<?> targetClass = rawClass(targetType);
+
+        if (targetClass.isArray()) {
+            Class<?> componentClass = targetClass.getComponentType();
+            Type componentType = targetType instanceof GenericArrayType
+                    ? ((GenericArrayType) targetType).getGenericComponentType()
+                    : componentClass;
+
+            Object array = Array.newInstance(componentClass, raw.size());
+            for (int i = 0; i < raw.size(); i++) {
+                Object element = convertElement(raw.get(i), componentType);
+                // pas de null dans un int[], on laisse 0
+                if (element != null || !componentClass.isPrimitive()) {
+                    Array.set(array, i, element);
+                }
+            }
+            return array;
         }
+
+        // type des éléments : ce qu'il y a entre < >
+        Type elementType = Object.class;
+        if (targetType instanceof ParameterizedType) {
+            elementType = ((ParameterizedType) targetType).getActualTypeArguments()[0];
+        }
+
+        Collection<Object> collection = newCollection(targetClass);
+        for (Object element : raw) {
+            collection.add(convertElement(element, elementType));
+        }
+        return collection;
+    }
+
+    /** Convertit un élément vers son type. (Aziz Soltani) */
+    private Object convertElement(Object raw, Type elementType) {
+        if (raw == null) {
+            return null;
+        }
+        Class<?> elementClass = rawClass(elementType);
+        if (Utils.isCollectionType(elementClass) && raw instanceof List<?>) {
+            return convertList((List<?>) raw, elementType);
+        }
+        return json.convertValue(raw, elementClass);
+    }
+
+    /** Collection vide ; pour une interface (List, Set...) on prend une classe courante. (Aziz Soltani) */
+    @SuppressWarnings("unchecked")
+    private Collection<Object> newCollection(Class<?> type) {
+        if (!type.isInterface() && !Modifier.isAbstract(type.getModifiers())) {
+            return (Collection<Object>) TypeIntrospector.createInstance(type);
+        }
+        if (SortedSet.class.isAssignableFrom(type)) {
+            return new TreeSet<>();
+        }
+        if (Set.class.isAssignableFrom(type)) {
+            return new LinkedHashSet<>();
+        }
+        if (Queue.class.isAssignableFrom(type)) {
+            return new LinkedList<>();
+        }
+        return new ArrayList<>();
+    }
+
+    /** List<CoursDTO> -> List, etc. (Aziz Soltani) */
+    private static Class<?> rawClass(Type type) {
+        if (type instanceof Class<?>) {
+            return (Class<?>) type;
+        }
+        if (type instanceof ParameterizedType) {
+            return (Class<?>) ((ParameterizedType) type).getRawType();
+        }
+        if (type instanceof GenericArrayType) {
+            Class<?> component = rawClass(((GenericArrayType) type).getGenericComponentType());
+            return Array.newInstance(component, 0).getClass();
+        }
+        return Object.class;
     }
 }
